@@ -1,6 +1,6 @@
 # Congressional Insider Trade Following Bot
 
-An end-to-end algorithmic trading system that monitors U.S. Congressional stock disclosures, applies machine learning to rank signals, and executes automated paper trades via the Alpaca API — deployed 24/7 on a Raspberry Pi.
+An end-to-end algorithmic trading system that monitors U.S. Congressional stock disclosures, applies machine learning to rank signals, and executes automated paper trades via the Alpaca API, deployed 24/7 on a Raspberry Pi.
 
 ---
 
@@ -22,7 +22,7 @@ Raw HTML  →  [Pipeline]  →  Enriched Dataset  →  [ML Models]  →  [Live B
 
 ---
 
-## Phase 1 — Data Pipeline (9 Steps)
+## Phase 1, Data Pipeline (9 Steps)
 
 A modular Python pipeline transforms raw disclosure pages into a clean, enriched dataset of 30,000+ trades.
 
@@ -43,23 +43,23 @@ A modular Python pipeline transforms raw disclosure pages into a clean, enriched
 
 The scoring engine assigns binary signal flags before computing the composite score:
 
-- **TrackRecord** — politician has a historically profitable record in this sector
-- **Insider** — trade sector closely matches the politician's committee assignments
-- **Crowd** — multiple politicians buying the same ticker in the same time window
-- **Anomaly** — unusually large transaction relative to this politician's history
-- **HighVol / MedVol** — elevated market volatility (VIX) at trade time
-- **Bipartisan** — simultaneous buys from both parties on the same ticker
+- **TrackRecord**, politician has a historically profitable record in this sector
+- **Insider**, trade sector closely matches the politician's committee assignments
+- **Crowd**, multiple politicians buying the same ticker in the same time window
+- **Anomaly**, unusually large transaction relative to this politician's history
+- **HighVol / MedVol**, elevated market volatility (VIX) at trade time
+- **Bipartisan**, simultaneous buys from both parties on the same ticker
 
-Trades filed more than **21 days** after execution are flagged as **Lagged** and excluded — the informational edge degrades sharply with disclosure delay.
+Trades filed more than **21 days** after execution are flagged as **Lagged** and excluded, the informational edge degrades sharply with disclosure delay.
 
 ---
 
-## Phase 2 — Machine Learning
+## Phase 2, Machine Learning
 
 Two scikit-learn Random Forest models are trained on the enriched dataset using **walk-forward validation** (strictly no lookahead bias):
 
-- **Classifier** — predicts the probability a trade will be profitable
-- **Regressor** — predicts the expected alpha in percentage points
+- **Classifier**, predicts the probability a trade will be profitable
+- **Regressor**, predicts the expected alpha in percentage points
 
 **Feature set:**
 - Numeric: market cap at trade, size estimate, filing lag, committee specificity, RSI, RVOL, VIX
@@ -73,31 +73,31 @@ Two scikit-learn Random Forest models are trained on the enriched dataset using 
 
 ---
 
-## Phase 3 — Research & Optimization
+## Phase 3, Research & Optimization
 
 Before deployment, an extensive research phase was run to guard against overfitting:
 
 - **Hyperparameter search** over RF depth, estimators, and minimum leaf size
-- **Time-stop optimization** — backtested 6 holding periods (21, 30, 45, 60, 90, 120 days) to identify the edge decay curve
+- **Time-stop optimization**, backtested 6 holding periods (21, 30, 45, 60, 90, 120 days) to identify the edge decay curve
 - **Brute-force parameter sweep** over score thresholds and position-sizing rules
-- **Probability of Backtest Overfitting (PBO)** — combinatorial symmetry test to estimate the likelihood that backtest results are due to chance
+- **Probability of Backtest Overfitting (PBO)**, combinatorial symmetry test to estimate the likelihood that backtest results are due to chance
 - **Out-of-sample (OOS) testing** on held-out years to validate walk-forward performance
 
 **Key finding:** the edge is concentrated in the first 21 days after publication, in non-stale filings, and in trades carrying at least one strong signal (TrackRecord or Insider). The optimal alpha threshold for the live bot is **≥ 15% predicted alpha**.
 
 ---
 
-## Phase 4 — Live Paper Trading Bot
+## Phase 4, Live Paper Trading Bot
 
-The bot runs daily at **9:35 AM New York time** (5 minutes after the opening bell) using the **Alpaca Paper Trading API** — simulated funds, no real money.
+The bot runs daily at **9:35 AM New York time** (5 minutes after the opening bell) using the **Alpaca Paper Trading API**, simulated funds, no real money.
 
 ### Execution Logic
 
-1. **Market Regime Filter** — downloads SPY and computes the 200-day SMA. If `SPY < SMA_200`, the bot stays in cash for the day.
-2. **Signal Scan** — looks back 2 calendar days for recent filings (catches late-published disclosures). Runs all candidates through the ML Regressor.
-3. **Alpha Gate** — only acts on "Buy" trades where predicted alpha ≥ 15%.
-4. **Bracket Orders** — market buy with dynamic take-profit (set at the predicted alpha %) and a fixed stop-loss at -10%.
-5. **Deduplication Guard** — queries all open positions and pending orders before submitting to prevent duplicate entries on restart.
+1. **Market Regime Filter**, downloads SPY and computes the 200-day SMA. If `SPY < SMA_200`, the bot stays in cash for the day.
+2. **Signal Scan**, looks back 2 calendar days for recent filings (catches late-published disclosures). Runs all candidates through the ML Regressor.
+3. **Alpha Gate**, only acts on "Buy" trades where predicted alpha ≥ 15%.
+4. **Bracket Orders**, market buy with dynamic take-profit (set at the predicted alpha %) and a fixed stop-loss at -10%.
+5. **Deduplication Guard**, queries all open positions and pending orders before submitting to prevent duplicate entries on restart.
 
 **Position sizing:** 10% of portfolio equity per trade.
 
